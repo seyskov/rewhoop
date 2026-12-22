@@ -71,6 +71,28 @@ void main() {
     expect(find.text('Updated $clock · 2 → 28'), findsOneWidget);
   });
 
+  test('home only shows measured stress from the current night', () async {
+    Future<HomeData> load({bool held = false, bool measured = true}) =>
+        HomeData.load(_Repo({
+          'daily': {'readiness': _env(72)},
+          if (measured) 'stress': {..._env(22), 'score': 22, 'level': 'low'},
+          'status': {
+            'today_day': '2026-10-08',
+            'overnight_state': held ? 'building' : 'ready',
+            'showing_prior_overnight': held,
+            if (held) 'overnight_day': '2026-10-07',
+          },
+        }));
+
+    final current = await load();
+    expect(current.nightStress.value, 22);
+    expect(current.stressLevel, 'low');
+    expect((await load(measured: false)).nightStress.isEmpty, isTrue);
+    final previous = await load(held: true);
+    expect(previous.nightStress.isEmpty, isTrue);
+    expect(previous.stressLevel, isNull);
+  });
+
   group('Coach get_today and Home read the same recovery', () {
     Future<void> check(Map<String, dynamic> today, num? want) async {
       final repo = _Repo(today);

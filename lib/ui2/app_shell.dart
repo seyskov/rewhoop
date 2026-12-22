@@ -71,12 +71,16 @@ class AppShell extends StatefulWidget {
   /// belongs inside the domain.
   final Widget? banner;
 
+  /// A pushed action, independent of the four tabs and their back stack.
+  final Widget? centerAction;
+
   const AppShell({
     super.key,
     required this.builder,
     this.initial = ShellDomain.today,
     this.onSelect,
     this.banner,
+    this.centerAction,
   });
 
   @override
@@ -134,29 +138,43 @@ class _AppShellState extends State<AppShell> {
       },
       child: Scaffold(
         backgroundColor: p.bg,
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              Expanded(
-                child: IndexedStack(
-                  index: _current.index,
-                  children: [
-                    // An unvisited tab is an empty box, not a built screen — the
-                    // old shell built all forty screens' worth of state on launch.
-                    for (final d in ShellDomain.values)
-                      if (_built.contains(d))
-                        widget.builder(c, d)
-                      else
-                        const SizedBox.shrink(),
-                  ],
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [p.sky, p.bg],
+              stops: const [0, .48],
+            ),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                Expanded(
+                  child: IndexedStack(
+                    index: _current.index,
+                    children: [
+                      // An unvisited tab is an empty box, not a built screen — the
+                      // old shell built all forty screens' worth of state on launch.
+                      for (final d in ShellDomain.values)
+                        if (_built.contains(d))
+                          widget.builder(c, d)
+                        else
+                          const SizedBox.shrink(),
+                    ],
+                  ),
                 ),
-              ),
-              if (widget.banner != null) widget.banner!,
-            ],
+                if (widget.banner != null) widget.banner!,
+              ],
+            ),
           ),
         ),
-        bottomNavigationBar: _TabBar(current: _current, onTap: _select),
+        bottomNavigationBar: _TabBar(
+          current: _current,
+          onTap: _select,
+          centerAction: widget.centerAction,
+        ),
       ),
     );
   }
@@ -166,14 +184,20 @@ class _TabBar extends StatelessWidget {
   final ShellDomain current;
   final ValueChanged<ShellDomain> onTap;
 
-  const _TabBar({required this.current, required this.onTap});
+  final Widget? centerAction;
+
+  const _TabBar({
+    required this.current,
+    required this.onTap,
+    this.centerAction,
+  });
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Container(
       decoration: BoxDecoration(
-        color: p.card,
+        color: p.nav,
         border: Border(top: BorderSide(color: p.line)),
       ),
       child: SafeArea(
@@ -182,7 +206,9 @@ class _TabBar extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final d in ShellDomain.values)
+              for (final d in ShellDomain.values) ...[
+                if (d == ShellDomain.activity && centerAction != null)
+                  Center(child: centerAction),
                 Expanded(
                   flex: bigText(c) && d == current ? 3 : 1,
                   child: _Tab(
@@ -191,6 +217,7 @@ class _TabBar extends StatelessWidget {
                     onTap: () => onTap(d),
                   ),
                 ),
+              ],
             ],
           ),
         ),
@@ -209,7 +236,7 @@ class _Tab extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final ink = on ? p.on(domain.accent) : p.ink3;
+    final ink = on ? p.ink : p.ink3;
     final label = domain.title(c);
     return Semantics(
       selected: on,
@@ -217,21 +244,22 @@ class _Tab extends StatelessWidget {
         onTap: onTap,
         semanticLabel: label,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: S.x2, horizontal: 2),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedContainer(
                 duration: motion(c, Motion.base),
-                padding: EdgeInsets.symmetric(
-                  horizontal: on ? S.x3 : 0,
-                  vertical: S.x1,
-                ),
+                padding: const EdgeInsets.symmetric(vertical: S.x1),
                 decoration: BoxDecoration(
-                  color: on ? p.wash(domain.accent) : const Color(0x00000000),
-                  borderRadius: R.rPill,
+                  border: Border(
+                    top: BorderSide(
+                      width: 2,
+                      color: on ? p.ink : const Color(0x00000000),
+                    ),
+                  ),
                 ),
-                child: Icon(domain.icon, size: 20, color: ink),
+                child: Icon(domain.icon, size: 22, color: ink),
               ),
               if (!bigText(c) || on) ...[
                 const SizedBox(height: 3),
@@ -242,7 +270,8 @@ class _Tab extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: F.over.copyWith(
                     color: ink,
-                    fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight: on ? FontWeight.w800 : FontWeight.w500,
+                    letterSpacing: 0,
                   ),
                 ),
               ],

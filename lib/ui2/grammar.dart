@@ -251,8 +251,8 @@ class Surface extends StatelessWidget {
         padding: pad,
         decoration: BoxDecoration(
           color: color ?? p.card,
-          borderRadius: R.rLg,
-          boxShadow: p.el(elevation),
+          borderRadius: R.rMd,
+          boxShadow: p.dark ? null : p.el(elevation),
         ),
         child: child,
       ),
@@ -263,6 +263,7 @@ class Surface extends StatelessWidget {
 /// Full-width section. Whitespace separates concepts, not borders.
 class Section extends StatelessWidget {
   final bool wrapTitle;
+  final bool prominent;
   final String title;
   final String? action;
   final Widget child;
@@ -275,6 +276,7 @@ class Section extends StatelessWidget {
     this.action,
     this.onAction,
     this.wrapTitle = false,
+    this.prominent = false,
   });
 
   @override
@@ -298,7 +300,9 @@ class Section extends StatelessWidget {
               Flexible(
                 child: Text(
                   title,
-                  style: F.head.copyWith(color: p.ink),
+                  style: prominent
+                      ? F.t2.copyWith(color: p.ink, fontWeight: FontWeight.w800)
+                      : F.head.copyWith(color: p.ink),
                   maxLines: wrapTitle ? null : 2,
                   overflow: wrapTitle
                       ? TextOverflow.visible
@@ -373,15 +377,18 @@ class SignalCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: F.cap.copyWith(color: p.ink2),
-                  maxLines: 1,
+                  style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w700),
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              ?trailing,
+              if (trailing != null)
+                trailing!
+              else if (onTap != null)
+                Icon(LucideIcons.chevronRight, size: 14, color: p.ink3),
             ],
           ),
-          const SizedBox(height: S.x3),
+          const SizedBox(height: S.x2),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -389,7 +396,7 @@ class SignalCard extends StatelessWidget {
               Flexible(
                 child: Text(
                   value,
-                  style: F.n24.copyWith(color: p.ink),
+                  style: F.n34.copyWith(color: p.ink),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

@@ -56,9 +56,9 @@ class C {
   static const blueSoft = Color(0xFF93C5FD);
 
   // Home dashboard: quiet sleep, blue effort, mint identity.
-  static const homeSleep = Color(0xFF9BBACF);
-  static const homeStrain = Color(0xFF25A7F0);
-  static const homeMint = Color(0xFF00F19F);
+  static const homeSleep = Color(0xFFABD6F2);
+  static const homeStrain = Color(0xFF00A8FF);
+  static const homeMint = Color(0xFF36EF92);
 
   /// The route ramp, and only the route ramp.
   ///
@@ -141,13 +141,15 @@ class P {
 
   static P of(BuildContext c) => P(Theme.of(c).brightness == Brightness.dark);
 
-  Color get bg => dark ? const Color(0xFF101518) : C.n50;
-  Color get card => dark ? const Color(0xFF182128) : C.white;
-  Color get card2 => dark ? const Color(0xFF202B34) : C.n100;
-  Color get line => dark ? const Color(0xFF303C46) : C.n200;
-  Color get track => dark ? const Color(0xFF303C46) : C.n200;
+  Color get bg => dark ? const Color(0xFF0C1116) : C.n50;
+  Color get sky => dark ? const Color(0xFF1E2A34) : C.n100;
+  Color get nav => dark ? const Color(0xFF10171D) : C.white;
+  Color get card => dark ? const Color(0xFF192129) : C.white;
+  Color get card2 => dark ? const Color(0xFF212D37) : C.n100;
+  Color get line => dark ? const Color(0xFF33404A) : C.n200;
+  Color get track => dark ? const Color(0xFF2C3944) : C.n200;
 
-  Color get ink => dark ? const Color(0xFFF1F5F9) : C.n900;
+  Color get ink => dark ? const Color(0xFFF7FAFC) : C.n900;
   Color get ink2 => dark ? const Color(0xFFA7B2BE) : C.n600;
 
   /// The muted caption ink. Hand-solved to clear 4.5:1 on [card2], the darkest
@@ -267,6 +269,15 @@ class F {
   static const _tab = [FontFeature.tabularFigures()];
 
   // The 7 steps.
+  static const brand = TextStyle(
+      fontFamily: 'Barlow Condensed', fontSize: 24, height: 1,
+      fontWeight: FontWeight.w800, letterSpacing: 2);
+  static const gauge = TextStyle(
+      fontFamily: 'Barlow Condensed', fontSize: 40, height: 1,
+      fontWeight: FontWeight.w700, fontFeatures: _tab);
+  static const gaugeUnit = TextStyle(
+      fontFamily: 'Barlow Condensed', fontSize: 19, height: 1,
+      fontWeight: FontWeight.w700);
   static const display = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,

@@ -694,94 +694,121 @@ class WelcomeView extends StatelessWidget {
     final o = outcome;
     return Scaffold(
       backgroundColor: p.bg,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(S.x4, S.x8, S.x4, S.x8),
-          children: [
-            Center(child: ClipRRect(
-              borderRadius: R.rMd,
-              child: Image.asset('assets/images/icon.png', width: 72, height: 72,
-                  semanticLabel: 'ReWhoop', filterQuality: FilterQuality.high),
-            )),
-            const SizedBox(height: S.x5),
-            Text(l?.welcomeHeadline ?? 'Your band, decoded here',
-                style: F.display.copyWith(color: p.ink)),
-            const SizedBox(height: S.x3),
-            Text(
-              l?.welcomeSubhead ??
-                  'Your sensor data stays on this phone. Connect WHOOP history and AI only when you choose.',
-              style: F.body.copyWith(color: p.ink2),
-            ),
-            const SizedBox(height: S.x6),
-            Pill(l?.pillLocalNoCloud ?? 'Local first · optional connections', C.green,
-                icon: LucideIcons.shieldCheck),
-            const SizedBox(height: S.x8),
-            // Demo build: the band-free path comes first, because whoever
-            // installs it is checking the app, not setting up a strap. It
-            // stays beside the report so a second load can be checked too.
-            if (onDemo != null) ...[
-              BigButton('Загрузить демо-данные',
-                  icon: LucideIcons.flaskConical,
-                  color: C.blue,
-                  onTap: busy ? null : onDemo),
-              const SizedBox(height: S.x2),
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [p.sky, p.bg],
+            stops: const [0, .54],
+          ),
+        ),
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: S.x5, vertical: S.x8),
+            children: [
+              Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: R.rMd,
+                      child: Image.asset('assets/images/icon.png', width: 48, height: 48,
+                          excludeFromSemantics: true, filterQuality: FilterQuality.high),
+                    ),
+                    const SizedBox(width: S.x3),
+                    Flexible(
+                      child: Text('REWHOOP', semanticsLabel: 'ReWhoop',
+                          style: F.brand.copyWith(color: p.ink)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: S.x8),
+              Text(l?.welcomeHeadline ?? 'Your band, decoded here',
+                  style: F.t1.copyWith(color: p.ink, fontWeight: FontWeight.w800),
+                  textAlign: TextAlign.center),
+              const SizedBox(height: S.x3),
               Text(
-                'Демо-сборка. 42 дня синтетического экспорта WHOOP проходят '
-                'через обычный импорт. Браслет и личные данные не нужны.',
+                l?.welcomeSubhead ??
+                    'Your sensor data stays on this phone. Connect WHOOP history and AI only when you choose.',
+                style: F.body.copyWith(color: p.ink2),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: S.x4),
+              Center(child: Pill(
+                l?.pillLocalNoCloud ?? 'Local first · optional connections',
+                C.homeMint, icon: LucideIcons.shieldCheck, wrap: true,
+              )),
+              const SizedBox(height: S.x6),
+              // Demo build: the band-free path comes first, because whoever
+              // installs it is checking the app, not setting up a strap. It
+              // stays beside the report so a second load can be checked too.
+              if (onDemo != null) ...[
+                BigButton('Загрузить демо-данные',
+                    icon: LucideIcons.flaskConical,
+                    color: C.homeStrain,
+                    onTap: busy ? null : onDemo),
+                const SizedBox(height: S.x2),
+                Text(
+                  '42 дня сгенерированных данных. Браслет и личные данные не нужны.',
+                  textAlign: TextAlign.center,
+                  style: F.cap.copyWith(color: p.ink3),
+                ),
+                const SizedBox(height: S.x5),
+              ],
+              // With a report to read, the only way on is Continue below it, so
+              // nobody leaves before seeing what was rejected.
+              if (onContinue == null) ...[
+                BigButton(l?.welcomeSetUpMyBand ?? 'Set up my band',
+                    icon: LucideIcons.bluetooth,
+                    color: C.green,
+                    soft: onDemo != null,
+                    onTap: busy ? null : onNew),
+                const SizedBox(height: S.x3),
+              ],
+              // One primary path. Importing first is a real choice but a rarer
+              // one, so it is a text link rather than a second button of equal
+              // weight beside "Set up my band".
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: busy ? null : onImport,
+                  icon: const Icon(LucideIcons.upload, size: 16),
+                  label: Text(busy
+                      ? (l?.welcomeImporting ?? 'Importing…')
+                      : (l?.welcomeBringMyHistoryFirst ??
+                          'Bring my history first')),
+                ),
+              ),
+              Text(
+                // Was: "imported days are marked as imported — they are never
+                // mixed into days this app measured itself". There is no source
+                // column on day_result or metric_series, two of the four
+                // importers write no marker at all, and imported values do feed
+                // the same rolling baselines. What IS true is the half that
+                // protects data: no import overwrites a day this band measured.
+                l?.welcomeImportFooterNote ??
+                    'A sensor export, an OpenStrap backup or a vendor CSV. Imported days count toward your usual range, and never overwrite a day the band measured.',
                 style: F.cap.copyWith(color: p.ink3),
               ),
-              const SizedBox(height: S.x5),
-            ],
-            // With a report to read, the only way on is Continue below it, so
-            // nobody leaves before seeing what was rejected.
-            if (onContinue == null) ...[
-              BigButton(l?.welcomeSetUpMyBand ?? 'Set up my band',
-                  icon: LucideIcons.bluetooth,
-                  color: C.green,
-                  onTap: busy ? null : onNew),
-              const SizedBox(height: S.x3),
-            ],
-            // One primary path. Importing first is a real choice but a rarer
-            // one, so it is a text link rather than a second button of equal
-            // weight beside "Set up my band".
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: busy ? null : onImport,
-                icon: const Icon(LucideIcons.upload, size: 16),
-                label: Text(busy
-                    ? (l?.welcomeImporting ?? 'Importing…')
-                    : (l?.welcomeBringMyHistoryFirst ??
-                        'Bring my history first')),
-              ),
-            ),
-            Text(
-              // Was: "imported days are marked as imported — they are never
-              // mixed into days this app measured itself". There is no source
-              // column on day_result or metric_series, two of the four
-              // importers write no marker at all, and imported values do feed
-              // the same rolling baselines. What IS true is the half that
-              // protects data: no import overwrites a day this band measured.
-              l?.welcomeImportFooterNote ??
-                  'A sensor export, an OpenStrap backup or a vendor CSV. Imported days count toward your usual range, and never overwrite a day the band measured.',
-              style: F.cap.copyWith(color: p.ink3),
-            ),
-            if (busy) ...[
-              const SizedBox(height: S.x6),
-              Center(child: CircularProgressIndicator(color: p.on(C.blue))),
-            ],
-            if (o != null) ...[
-              const SizedBox(height: S.x6),
-              ImportReport(o),
-              if (onContinue != null) ...[
-                const SizedBox(height: S.x4),
-                BigButton(l?.actionContinue ?? 'Continue',
-                    icon: LucideIcons.arrowRight,
-                    color: C.green,
-                    onTap: busy ? null : onContinue),
+              if (busy) ...[
+                const SizedBox(height: S.x6),
+                Center(child: CircularProgressIndicator(color: p.on(C.blue))),
+              ],
+              if (o != null) ...[
+                const SizedBox(height: S.x6),
+                ImportReport(o),
+                if (onContinue != null) ...[
+                  const SizedBox(height: S.x4),
+                  BigButton(l?.actionContinue ?? 'Continue',
+                      icon: LucideIcons.arrowRight,
+                      color: C.green,
+                      onTap: busy ? null : onContinue),
+                ],
               ],
             ],
-          ],
+          ),
         ),
       ),
     );

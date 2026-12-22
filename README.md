@@ -5,6 +5,18 @@ ReWhoop is an independent Flutter app for wearable data, based on
 strain, activity and health trends. The app stores its data on the device.
 ReWhoop is unaffiliated with WHOOP, Inc.
 
+## Dashboard
+
+<p>
+  <img src="docs/screens/dashboard-en.png" alt="English dashboard with sleep, recovery and strain rings" width="300">
+  <img src="docs/screens/dashboard-ru.png" alt="Главный экран на русском языке" width="300">
+</p>
+
+The previews use synthetic test values. The sleep percentage compares recorded
+duration with calculated sleep need. Without a reliable target the dial shows
+duration alone. The overnight stress card requires a measured score for that
+night. Tap the center button to open Coach or set it up.
+
 ## Try it on an Android emulator
 
 Use Flutter 3.41.6, JDK 17 and Android SDK 36. Start an ARM64 Android emulator.

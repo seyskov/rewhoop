@@ -598,6 +598,7 @@ class _ShellState extends State<_Shell> {
     return AppShell(
       key: ValueKey(_rev),
       initial: _domain,
+      centerAction: Builder(builder: coachShortcut),
       banner: live ? const _LiveSessionBar() : null,
       onSelect: (d) {
         _domain = d;

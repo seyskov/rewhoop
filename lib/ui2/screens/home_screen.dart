@@ -2,7 +2,7 @@ import '../../l10n/date_text.dart';
 // HOME — decision-oriented. "What matters today?"
 //
 // Three rings that decide the day — what the night gave back, what the day has
-// cost, what the night was made of — three signals worth a glance under them,
+// cost, what the night was made of — measured signals under them,
 // and the small set of things the app can honestly say are worth doing. The
 // hard part is not the circles: readiness exists on 71 % of days and needs
 // four prior nights before it exists at all, so what a ring does with nothing
@@ -77,6 +77,7 @@ import 'day_timeline.dart' show DayTimelineScreen;
 import 'metric_detail.dart';
 import 'readiness_detail.dart';
 import 'sleep_detail.dart';
+import 'wellness_screen.dart' show stressLevelLabel;
 
 // ═══════════════════ shared plumbing ═══════════════════
 
@@ -881,20 +882,11 @@ class RingTrio extends StatelessWidget {
     // ([overnightMetric]), so a ring with no night behind it is a gap row with
     // the reason in it — same place every other absence on this screen goes.
 
-    return Container(
-      padding: const EdgeInsets.all(S.x4),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [p.card2, p.card],
-        ),
-        borderRadius: R.rLg,
-        border: Border.all(color: p.line),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: S.x3),
       child: Column(
         children: [
-          if (bigText(c) || MediaQuery.sizeOf(c).width < 360)
+          if (bigText(c) || MediaQuery.sizeOf(c).width < 320)
             // Past ~1.3× a 100 pt column cannot hold the word "Recovery" on one
             // line and there is nowhere for it to wrap to. The ring keeps its
             // size and the type gets the width instead.
@@ -1038,12 +1030,23 @@ class _RingState {
   /// reading, so it is not one.
   bool get measured => why == null && !calibrating;
 
-  Color arc(P p) => calibrating || provisional ? p.ink3 : p.on(color);
+  Color arc(P p) {
+    if (calibrating || provisional) return p.ink3;
+    if (p.dark && color == C.green) return C.homeMint;
+    return p.dark ? color : p.on(color);
+  }
   Color ink(P p) => measured && !provisional ? p.on(color) : p.ink3;
+
+  // Sleep is the recorded duration relative to the user's own need.
+  // Never invent a denominator or substitute a vendor quality score.
+  bool get sleepRatio => measured && kind == HomeRingKind.sleep && frac != null;
+  bool get showPercent => measured && (sleepRatio || kind == HomeRingKind.recovery);
+  String get dialValue => sleepRatio ? '${(100 * frac!).round()}' : value;
 
   String get spoken => [
         label,
-        measured ? value : value.toLowerCase(),
+        if (showPercent) '$dialValue%',
+        if (!showPercent || sleepRatio) measured ? value : value.toLowerCase(),
         if (sub.isNotEmpty) sub,
         ?why,
       ].join('. ');
@@ -1101,7 +1104,7 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l) {
               value: displayFixed(v, 1), sub: l?.homeStrainOf21 ?? 'of 21', frac: v / 21);
     case HomeRingKind.sleep:
       final v = d.sleepMin.value;
-      final need = d.sleepNeedMin.value;
+      final need = d.sleepNeedMin.isEmpty ? null : d.sleepNeedMin.value;
       return v == null
           ? _gap(k, l?.homeRingSleep ?? 'Sleep', LucideIcons.moon, C.homeSleep,
               d.sleepMin, l?.homeRingNoSleep ?? 'No sleep', l,
@@ -1112,7 +1115,7 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l) {
               // No computed need means no denominator. The hardcoded 480 in
               // the sleep bundle is not this user's need and must never be
               // shown as one, so the ring stays open and says so.
-              sub: need == null
+              sub: need == null || need <= 0
                   ? (l?.homeSleepNoTarget ?? 'No target yet')
                   : (l?.homeOfSpan(presentationText(l, hm(need))) ?? 'of ${hm(need)}'),
               frac: need == null || need <= 0 ? null : v / need);
@@ -1195,13 +1198,24 @@ class _Dial extends StatelessWidget {
         ),
         if (valueInside && r.measured)
           Padding(
-            padding: const EdgeInsets.all(S.x3),
+            padding: const EdgeInsets.all(S.x4),
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                presentationText(AppLocalizations.of(c), r.value),
-                style: F.n34.copyWith(color: r.ink(p)),
-                maxLines: 1,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    presentationText(AppLocalizations.of(c), r.dialValue),
+                    style: F.gauge.copyWith(color: r.provisional ? p.ink3 : p.ink),
+                    maxLines: 1,
+                  ),
+                  if (r.showPercent)
+                    Text('%', style: F.gaugeUnit.copyWith(
+                      color: r.provisional ? p.ink3 : p.ink,
+                    )),
+                ],
               ),
             ),
           )
@@ -1227,13 +1241,13 @@ class _RingColumn extends StatelessWidget {
     child: Column(
       children: [
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 112),
+          constraints: const BoxConstraints(maxWidth: 124),
           child: AspectRatio(
             aspectRatio: 1,
-            child: _Dial(r, stroke: 6, icon: 20, valueInside: true),
+            child: _Dial(r, stroke: 8, icon: 20, valueInside: true),
           ),
         ),
-        const SizedBox(height: S.x3),
+        const SizedBox(height: S.x2),
         _RingText(r, align: TextAlign.center, showValue: !r.measured),
       ],
     ),
@@ -1280,11 +1294,16 @@ class _RingText extends StatelessWidget {
     return Column(
       crossAxisAlignment: cross,
       children: [
-        Text(
-          r.label,
-          style: F.cap.copyWith(color: p.ink2),
-          textAlign: align,
-        ),
+        if (align == TextAlign.center)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              r.label.toUpperCase(),
+              style: F.over.copyWith(color: p.ink, fontWeight: FontWeight.w800),
+            ),
+          )
+        else
+          Text(r.label, style: F.cap.copyWith(color: p.ink2), textAlign: align),
         if (showValue) ...[
           const SizedBox(height: S.x1),
           // Absent reads as words, never as a dash and never as a zero — so it
@@ -1297,7 +1316,12 @@ class _RingText extends StatelessWidget {
             textAlign: align,
           ),
         ],
-        if (r.sub.isNotEmpty) ...[
+        if (r.sleepRatio && !showValue) ...[
+          const SizedBox(height: 2),
+          Text(presentationText(AppLocalizations.of(c), r.value),
+              style: F.cap.copyWith(color: p.ink2), textAlign: align),
+        ],
+        if (r.sub.isNotEmpty && (!r.sleepRatio || showValue)) ...[
           const SizedBox(height: 2),
           Text(
             presentationText(AppLocalizations.of(c), r.sub),
@@ -1369,6 +1393,10 @@ class HomeData {
   final List<Map<String, dynamic>> drivers;
   final Metric sleepMin, rhr, steps, calories, caloriesTotal;
 
+  /// Resting window from the current night. No backfill or recovery proxy.
+  final Metric nightStress;
+  final String? stressLevel;
+
   /// The day's 0–21 strain, read from the same `getToday` bundle the Workout
   /// tab reads. Nothing on this screen computes it.
   final Metric strain;
@@ -1426,6 +1454,8 @@ class HomeData {
     this.drivers = const [],
     this.sleepMin = Metric.empty,
     this.rhr = Metric.empty,
+    this.nightStress = Metric.empty,
+    this.stressLevel,
     this.steps = Metric.empty,
     this.calories = Metric.empty,
     this.caloriesTotal = Metric.empty,
@@ -1454,6 +1484,8 @@ class HomeData {
         drivers: drivers,
         sleepMin: sleepMin,
         rhr: rhr,
+        nightStress: nightStress,
+        stressLevel: stressLevel,
         steps: steps,
         calories: calories,
         caloriesTotal: caloriesTotal,
@@ -1544,6 +1576,8 @@ class HomeData {
     // RATE ALONE — it has never been given a temperature series — so nothing
     // here may imply a second signal.
     final illness = today['illness'];
+    final stress = today['stress'];
+    final nightStress = overnightMetric(today, stress, l);
 
     // The three that come off the OVERNIGHT block. Gated, so a night that is
     // not today's cannot arrive wearing today's clothes — see
@@ -1579,12 +1613,15 @@ class HomeData {
       strain: metricOf(d('strain')),
       sleepMin: overnightMetric(today, s('duration_min'), l),
       rhr: overnightMetric(today, d('resting_hr'), l),
+      nightStress: nightStress,
+      stressLevel: !nightStress.isEmpty && stress is Map
+          ? stress['level']?.toString()
+          : null,
       steps: metricOf(d('steps')),
       calories: metricOf(d('calories')),
       caloriesTotal: metricOf(d('calories_total')),
       stepGoal: (today['step_goal'] as num?)?.toInt() ?? kDefaultStepGoal,
-      // sleep_coach.need is the COMPUTED need. `sleep.need_min` is a hardcoded
-      // 480 and must never be shown as "your sleep need".
+      // Use the computed need directly, with its source confidence.
       sleepNeedMin: envMetric(needEnv, needSec == null ? null : needSec / 60,
           unit: 'min'),
       bedtime: envMetric(
@@ -1601,10 +1638,7 @@ class HomeScreen extends StatefulWidget {
   /// Injected only by goldens; production always loads.
   final HomeData? data;
 
-  /// Hour of day, injected only by goldens. The greeting reads the clock, so a
-  /// golden baked in the evening fails the next morning on nothing but the
-  /// word "evening" — a test that breaks by being run at a different time is
-  /// noise that trains you to regenerate without looking.
+  /// Fixes the time-of-day icon and greeting for widget tests.
   final int? hour;
 
   /// Whether a workout is live, injected only by tests/goldens — production
@@ -1974,74 +2008,42 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       // state on a morning whose own bundle has not derived yet, which is
       // exactly the morning you would most want to be told.
       ...?_bodyWatch(c, d, todayLabel(widget.now)),
-      // Brand, date and sync freshness remain separate from the scores.
-          Padding(
-            padding: const EdgeInsets.only(top: S.x3, bottom: S.x5),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: R.rSm,
-                      child: Image.asset(
-                        'assets/images/icon.png',
-                        width: S.x8,
-                        height: S.x8,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                    const SizedBox(width: S.x2),
-                    Expanded(
-                      child: Text(
-                        'ReWhoop',
-                        style: F.head.copyWith(color: p.ink),
-                      ),
-                    ),
-                    Semantics(
-                      container: true,
-                      child: const ProfileAvatar(accent: C.homeMint),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: S.x5),
-                Text(
-                  d.name == null || d.name!.isEmpty
-                      ? g.word
-                      : '${g.word}, ${d.name}',
-                  style: F.cap.copyWith(color: p.ink2),
-                ),
-                const SizedBox(height: S.x1),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        label: prettyDay(d.dayId, l),
-                        excludeSemantics: true,
-                        child: Text(
-                          _homeHeaderDate(d.dayId, l, compact: bigText(c)),
-                          style: (bigText(c) ? F.t2 : F.t1).copyWith(color: p.ink),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: S.x3),
-                    Icon(g.icon, size: 20, color: p.on(g.color)),
-                  ],
-                ),
-                const SizedBox(height: S.x2),
-                syncedThroughLine(c, d.dayId, l),
-                if (batteryLine(c) case final battery?) ...[
-                  const SizedBox(height: S.x1),
-                  battery,
-                ],
-              ],
+      Padding(
+        padding: const EdgeInsets.only(top: S.x2, bottom: S.x1),
+        child: Row(
+          children: [
+            const ProfileAvatar(accent: C.homeSleep),
+            Expanded(
+              child: Center(
+                child: Text('REWHOOP', style: F.brand.copyWith(color: p.ink)),
+              ),
             ),
+            SizedBox(
+              width: S.tap,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: batteryLine(c) ?? Icon(g.icon,
+                    color: p.on(g.color), size: 22, semanticLabel: g.word),
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (_days.length > 1)
+        DayNav(day: _day ?? d.dayId, days: _days, onDay: _goDay)
+      else
+        Center(
+          child: Text(
+            _homeHeaderDate(d.dayId, l, compact: bigText(c)),
+            semanticsLabel: prettyDay(d.dayId, l),
+            style: F.head.copyWith(color: p.ink),
           ),
-
-          if (bare) ...[
-        const DetectedActivitiesCard(),
-      ],
-      ...dayNavRow(_day ?? d.dayId, _days, _goDay),
+        ),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: S.x2),
+        child: Center(child: syncedThroughLine(c, d.dayId, l)),
+      ),
+      if (bare) const DetectedActivitiesCard(),
       // Stepped back through the record: one tap home.
       if (!isToday)
         Align(
@@ -2151,12 +2153,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         // ── the rollup was withheld, not absent ──
         if (stale != null) ...[const SizedBox(height: S.x3), stale],
 
-        // ── at a glance ──
-        // First, in the first weeks too: resting HR, steps and the night's
-        // sleep are real from night one, so they lead and the "what arrives
-        // when" card follows them.
-        Section(l?.homeAtAGlance ?? 'At a glance',
-            _glance(c, d, isToday: isToday)),
+        // The measured tiles come before the first-week explanation.
+        _glance(c, d, isToday: isToday),
         if (firstWeeks) ...[
           const SizedBox(height: S.x3),
           firstWeekCard(c,
@@ -2169,7 +2167,11 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         // Skipped on a past day — "3,000 steps left" or "aim for 11.4
         // strain" about a day already over is an instruction, not a fact.
         if (isToday)
-          Section(l?.homeTodaysPlan ?? "Today's plan", _plan(c, p, d)),
+          Section(
+            l?.homeTodaysPlan ?? "Today's plan",
+            _plan(c, p, d),
+            prominent: true,
+          ),
 
         // ── the way into the whole day ──
         //
@@ -2193,10 +2195,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           const SizedBox(height: S.x3),
           alarmDoor(c, a.$1, a.$2),
         ],
-      // The coach, set up or not, on every ordinary or bare today.
-      if (isToday) ...[
+      if (bare && isToday) ...[
         const SizedBox(height: S.x4),
-        coachChip(c),
+        coachShortcut(c, explain: true),
       ],
       if (!bare) ...[
         const SizedBox(height: S.x5),
@@ -2339,6 +2340,20 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                   'Resting heart rate is read from sleep, and no sleep was recorded.')
               : ''),
     );
+    if (isToday && !d.nightStress.isEmpty) {
+      cards.add(SignalCard(
+        LucideIcons.activity,
+        C.homeSleep,
+        l?.healthRowStress ?? 'Stress',
+        '${d.nightStress.value!.round()}',
+        unit: '/100',
+        sub: [
+          l?.healthSubOvernight ?? 'Overnight',
+          if (d.stressLevel case final String level) ?stressLevelLabel(l, level),
+        ].join(' · '),
+        onTap: () => go(c, detail('stress')),
+      ));
+    }
     // Steps keeps its tile whether or not a counter reported. Zero steps is a
     // real reading — an unmoved counter — and it renders as 0, not as absence.
     // When nothing counted at all the tile stays and says so in two words,
@@ -2668,34 +2683,45 @@ Widget firstWeekCard(BuildContext c,
   );
 }
 
-/// The coach's one door on Today. It used to be an icon that appeared only
-/// once a model was configured, so a new user never learned there was a
-/// coach. Not set up, the chip says what it is for and opens the setup.
-Widget coachChip(BuildContext c) {
+/// Coach opens above the current tab and returns to the same day on Back.
+Widget coachShortcut(BuildContext c, {bool explain = false}) {
   final p = P.of(c);
   final l = AppLocalizations.of(c);
   final ready = coachReady(c);
   final text = ready
       ? (l?.homeAskCoach ?? 'Ask the coach')
       : (l?.homeCoachSetUpChip ?? 'Ask questions about your data: set up the coach');
-  return Align(
-    alignment: Alignment.centerLeft,
-    child: Pressable(
-      semanticLabel: text,
-      onTap: () => go(c, ready ? const CoachScreen() : const CoachSetup()),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
-        decoration:
-            BoxDecoration(color: p.wash(kCoachAccent), borderRadius: R.rPill),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(LucideIcons.sparkles, size: 16, color: p.on(kCoachAccent)),
-          const SizedBox(width: S.x2),
-          Flexible(
-            child: Text(text,
-                style: F.cap.copyWith(
-                    color: p.on(kCoachAccent), fontWeight: FontWeight.w600)),
-          ),
-        ]),
+  void open() => go(c, ready ? const CoachScreen() : const CoachSetup());
+  if (explain) {
+    return Surface(
+      onTap: open,
+      child: Row(children: [
+        Icon(LucideIcons.sparkles, color: p.on(C.homeStrain), size: 20),
+        const SizedBox(width: S.x3),
+        Expanded(child: Text(text, style: F.body.copyWith(color: p.ink))),
+        Icon(LucideIcons.chevronRight, color: p.ink3, size: 16),
+      ]),
+    );
+  }
+  return Pressable(
+    semanticLabel: text,
+    onTap: open,
+    child: Container(
+      width: S.tap,
+      height: S.tap,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [C.homeMint, C.homeStrain],
+        ),
+        boxShadow: [BoxShadow(color: p.wash(C.homeStrain), blurRadius: S.x3)],
+      ),
+      padding: const EdgeInsets.all(2),
+      child: DecoratedBox(
+        decoration: BoxDecoration(shape: BoxShape.circle, color: p.nav),
+        child: Icon(LucideIcons.sparkles, color: p.ink, size: 22),
       ),
     ),
   );
