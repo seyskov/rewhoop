@@ -28,11 +28,12 @@ flutter gen-l10n
 flutter build apk --debug --target-platform android-arm64 \
   --dart-define=REWHOOP_DEMO=true --android-project-arg=rewhoopDemo=true
 adb -e install -r build/app/outputs/flutter-apk/app-debug.apk
-adb -e shell monkey -p app.seyskov.whooplab.demo 1
+adb -e shell am start -W -n app.seyskov.whooplab.demo/wtf.openstrap.openstrap_edge.MainActivity
 ```
 
 Choose **Загрузить демо-данные** (Load demo data) on the welcome screen. The demo generates 42 days
-of synthetic data on the device. It uses a separate Android package and needs
+of synthetic data on the device and opens the dashboard without Bluetooth or
+profile setup. It uses a separate Android package and needs
 no band, Firebase configuration, account or release signing key. Keep both demo
 flags together. For a regular build without demo data, omit both flags.
 

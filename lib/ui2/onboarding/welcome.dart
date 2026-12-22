@@ -28,6 +28,7 @@ import '../../import/lab_csv_import.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
+import 'pairing.dart' show OnboardingBypass;
 
 /// What an import actually achieved, including what it could NOT use.
 class ImportOutcome {
@@ -301,7 +302,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       dir = await Directory.systemTemp.createTemp('rewhoop_demo');
       final paths = await writeDemoWhoopExport(dir);
       if (!mounted) return;
-      await _runPaths(app, paths);
+      await _runPaths(app, paths, demo: true);
     } catch (e) {
       if (mounted) {
         setState(() =>
@@ -314,7 +315,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
-  Future<void> _runPaths(AppState app, List<String> paths) async {
+  Future<void> _runPaths(AppState app, List<String> paths,
+      {bool demo = false}) async {
     // A retry after a partial import keeps what is held: that history has
     // already landed, so cancelling or failing the retry must not take the
     // report and Continue away or put "new" on record.
@@ -327,7 +329,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       final outcome = await runImport(app, paths,
           askPassphrase: () => askBackupPassphrase(context));
       if (!mounted) return;
-      final hold = await settleOnboardImport(app, outcome);
+      final hold = await settleOnboardImport(app, outcome, demo: demo);
       if (!mounted) return;
       setState(() {
         _outcome = outcome;
@@ -368,9 +370,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 /// Anything that landed counts as bringing history in — a workouts-only
 /// vendor export writes sessions and no days, and the gate used to sit there
 /// as though the import had not happened.
-Future<bool> settleOnboardImport(AppState app, ImportOutcome outcome) async {
+Future<bool> settleOnboardImport(AppState app, ImportOutcome outcome,
+    {bool demo = false}) async {
   if (outcome.nothingLanded) return false;
   if (outcome.needsReading) return true;
+  if (demo) {
+    // Only the synthetic export opts out of device discovery and personal
+    // details. Set both flags before the gate can mount the Bluetooth picker.
+    OnboardingBypass.mark(OnboardingBypass.kPairing);
+    OnboardingBypass.mark(OnboardingBypass.kProfile);
+  }
   await app.completeImportOnboard();
   return false;
 }

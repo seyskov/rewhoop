@@ -47,6 +47,7 @@ import '../../compute/onehz_pipeline.dart'
 import '../../data/db.dart' show DbRebuild, LocalDb;
 import '../../data/journal_fields.dart' show formatMinuteOfDay;
 import '../../data/local_repository.dart';
+import '../../demo/demo_export.dart' show kRewhoopDemo;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/presentation_text.dart';
 import '../../l10n/display_text.dart';
@@ -310,8 +311,15 @@ Widget? batteryLine(BuildContext c) {
 /// loudest is the one where there is no day to show.
 Widget syncedThroughLine(BuildContext c, String? todayId,
     [AppLocalizations? l]) {
+  final lastRecord = lastDataAtOf(c);
+  // Identify the demo APK even after relaunch. A file import can contain real
+  // history too, so never infer that individual readings are synthetic.
+  final demo = l?.localeName.startsWith('ru') == true
+      ? 'Демоверсия'
+      : 'Demo';
+  final status = syncedThroughLabel(lastRecord, todayId, l);
   return Text(
-    syncedThroughLabel(lastDataAtOf(c), todayId, l),
+    kRewhoopDemo ? '$demo · $status' : status,
     style: F.cap.copyWith(color: P.of(c).ink3),
   );
 }
