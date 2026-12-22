@@ -1,0 +1,10 @@
+// Public private-fork defaults. Personal signing values stay in Signing.xcconfig.
+// Shared by Runner, WidgetKit, Watch and test targets so versions cannot drift.
+#include? "../Flutter/Generated.xcconfig"
+
+APP_BUNDLE_IDENTIFIER = app.seyskov.rewhoop
+APP_WIDGET_BUNDLE_IDENTIFIER = $(APP_BUNDLE_IDENTIFIER).widget
+APP_GROUP_IDENTIFIER = group.app.seyskov.rewhoop
+APPLE_DEVELOPMENT_TEAM =
+
+#include? "Signing.xcconfig"

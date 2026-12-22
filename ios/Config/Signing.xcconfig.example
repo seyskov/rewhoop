@@ -1,0 +1,5 @@
+// Copy to Signing.xcconfig for a signed device build. Never commit personal signing.
+APP_BUNDLE_IDENTIFIER = app.seyskov.rewhoop
+APP_WIDGET_BUNDLE_IDENTIFIER = $(APP_BUNDLE_IDENTIFIER).widget
+APP_GROUP_IDENTIFIER = group.app.seyskov.rewhoop
+APPLE_DEVELOPMENT_TEAM = YOURTEAMID

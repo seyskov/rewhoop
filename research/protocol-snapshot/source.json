@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/seyskov/whoop-bp-protocol",
+  "commit": "26216afaf9abb0458bedf4c130d585600c0d6744",
+  "files_sha256": {
+    "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+    "research/README.md": "23b5870c7b9e3a5f75e7ba180ef24673b2d4f75df609ad9a1c2b965e5485e60f",
+    "research/java/org/whoopbp/probe/Gen5Probe.java": "e7b8d7f267501853c355d718a583717d24efc19cec57a7c56ec9432ccfc2f0ff",
+    "research/java/org/whoopbp/probe/Gen5ProbeTest.java": "f2beaa9b69fa91167e9a25256956d09cf1b6457a88f3781efbca8271d725744c",
+    "research/java/org/whoopbp/probe/LiveOpticalAudit.java": "9e19a85d1e73866f1fd7f5aadf819c49c4cf21acd4eada806c19d1de28bd1afd",
+    "research/java/org/whoopbp/probe/LiveOpticalAuditTest.java": "d26ce4dcaf91a88693c8b3baa6a56b52883e199c81aca5fb0bbc38cdb23a521d",
+    "research/java/org/whoopbp/probe/WaveAudit.java": "546e393378b1177b759e60cfbb816544dbe7c0648ffaaa86bf99113442e7b643",
+    "research/java/org/whoopbp/probe/WaveAuditTest.java": "0c54ce4b6dbbe88f07386510841969d9be36cbc9647ab8d62ee62d657a322d99"
+  }
+}
