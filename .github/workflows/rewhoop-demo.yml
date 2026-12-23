@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name != 'push' || github.event.before != 'abd2835aaf4db1a0e2cc31ae96de49d77aea11f7'
+    if: github.event_name != 'push' || github.event.before != '011cf0fce5b798b6ac3ffcecb49f2f079dd5d529'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -65,10 +65,14 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           sdkmanager 'system-images;android-34;google_apis;x86_64' 'emulator' 'platform-tools'
-          echo no | avdmanager create avd --name rewhoop --package 'system-images;android-34;google_apis;x86_64' --device pixel_6
-          df -h "$HOME"
-          sed -i '/^disk.dataPartition.size/d' "$HOME/.android/avd/rewhoop.avd/config.ini"
-          echo "disk.dataPartition.size=2048M" >> "$HOME/.android/avd/rewhoop.avd/config.ini"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --name rewhoop --package 'system-images;android-34;google_apis;x86_64' --device pixel_6 --path "$ANDROID_AVD_HOME/rewhoop.avd"
+          avdmanager list avd
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          if [ ! -f "$ANDROID_AVD_HOME/rewhoop.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n' "$ANDROID_AVD_HOME/rewhoop.avd" > "$ANDROID_AVD_HOME/rewhoop.ini"
+          fi
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -avd rewhoop -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader -memory 3072 -cores 2 -prop persist.sys.locale=ru-RU > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
