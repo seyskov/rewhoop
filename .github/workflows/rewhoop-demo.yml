@@ -7,9 +7,11 @@ on:
       - '.github/workflows/rewhoop-demo.yml'
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  demo:
+  build:
+    if: github.event_name != 'push' || github.event.before != 'abd2835aaf4db1a0e2cc31ae96de49d77aea11f7'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -37,15 +39,47 @@ jobs:
           name: ReWhoop-Demo-Android
           path: ReWhoop-Demo.apk
           retention-days: 7
+  capture:
+    needs: build
+    if: always() && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.build.result == 'success'
+        with:
+          name: ReWhoop-Demo-Android
+      # Reuse the verified binary only for this one capture retry.
+      - uses: actions/download-artifact@v4
+        if: needs.build.result == 'skipped'
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51398352703
+          name: ReWhoop-Demo-Android
+      - name: Check the previously built package
+        if: needs.build.result == 'skipped'
+        run: echo '7ced0607cef27992c43dddbc704cbc522f9cd30882ebfcea66fe601f24aab1ae  ReWhoop-Demo.apk' | sha256sum -c -
       - name: Start clean Android device
         run: |
           sudo chown "$(id -u)" /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           sdkmanager 'system-images;android-34;google_apis;x86_64' 'emulator' 'platform-tools'
           echo no | avdmanager create avd --name rewhoop --package 'system-images;android-34;google_apis;x86_64' --device pixel_6
-          "$ANDROID_HOME/emulator/emulator" -avd rewhoop -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -prop persist.sys.locale=ru-RU > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 300 adb -e wait-for-device
-          timeout 240 bash -c 'until adb -e shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          df -h "$HOME"
+          sed -i '/^disk.dataPartition.size/d' "$HOME/.android/avd/rewhoop.avd/config.ini"
+          echo "disk.dataPartition.size=2048M" >> "$HOME/.android/avd/rewhoop.avd/config.ini"
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd rewhoop -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader -memory 3072 -cores 2 -prop persist.sys.locale=ru-RU > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'tail -100 "$RUNNER_TEMP/emulator.log"' ERR
+          for i in {1..75}; do
+            kill -0 "$pid"
+            if adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 2
+          done
+          adb -s emulator-5554 shell getprop sys.boot_completed | grep -q 1
+          sleep 4
           adb -e shell input keyevent 82
           adb -e shell wm size 900x1920
           adb -e shell wm density 350
