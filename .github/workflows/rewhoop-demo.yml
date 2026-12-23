@@ -1,0 +1,112 @@
+name: ReWhoop Android demo
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/rewhoop-demo.yml'
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Flutter
+        run: |
+          git clone --depth 1 --branch 3.41.6 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Build demo only
+        run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          flutter config --no-analytics
+          flutter pub get
+          flutter gen-l10n
+          flutter build apk --debug --target-platform android-arm64,android-x64 --dart-define=REWHOOP_DEMO=true --android-project-arg=rewhoopDemo=true
+          cp build/app/outputs/flutter-apk/app-debug.apk ReWhoop-Demo.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReWhoop-Demo-Android
+          path: ReWhoop-Demo.apk
+          retention-days: 7
+      - name: Start clean Android device
+        run: |
+          sudo chown "$(id -u)" /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager 'system-images;android-34;google_apis;x86_64' 'emulator' 'platform-tools'
+          echo no | avdmanager create avd --name rewhoop --package 'system-images;android-34;google_apis;x86_64' --device pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd rewhoop -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -prop persist.sys.locale=ru-RU > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb -e wait-for-device
+          timeout 240 bash -c 'until adb -e shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb -e shell input keyevent 82
+          adb -e shell wm size 900x1920
+          adb -e shell wm density 350
+          adb -e shell settings put system show_touches 1
+          adb -e shell cmd uimode night yes
+          adb -e install ReWhoop-Demo.apk
+          adb -e shell am start -W -n app.seyskov.whooplab.demo/wtf.openstrap.openstrap_edge.MainActivity
+      - name: Record import and day navigation
+        run: |
+          mkdir -p capture
+          python3 - <<'PY'
+          import pathlib, re, subprocess as sp, time, xml.etree.ElementTree as ET
+          def adb(*args):
+              return sp.check_output(['adb','-e',*args], timeout=20)
+          def find(pattern):
+              for i in range(16):
+                  try:
+                      adb('shell','uiautomator','dump','/sdcard/rewhoop.xml')
+                      xml=adb('exec-out','cat','/sdcard/rewhoop.xml')
+                      for node in ET.fromstring(xml).iter('node'):
+                          if node.get('package') != 'app.seyskov.whooplab.demo':
+                              continue
+                          if re.search(pattern,node.get('text','')+' '+node.get('content-desc',''),re.I):
+                              l,t,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
+                              return str((l+r)//2),str((t+b)//2)
+                  except (ET.ParseError,sp.SubprocessError):
+                      pass
+                  time.sleep(1)
+              raise RuntimeError(pattern)
+          def snap(name):
+              time.sleep(2)
+              pathlib.Path('capture/'+name+'.png').write_bytes(adb('exec-out','screencap','-p'))
+          def tap(pos):
+              adb('shell','input','tap',*pos)
+              time.sleep(2)
+          recorder=None
+          try:
+              demo=find('Загрузить демо')
+              snap('01-welcome')
+              recorder=sp.Popen(['adb','-e','shell','screenrecord','--bit-rate','5000000','--time-limit','85','/sdcard/ReWhoop.mp4'])
+              time.sleep(4)
+              tap(demo)
+              previous=find('Предыдущий день|Previous day')
+              snap('02-today')
+              time.sleep(4)
+              tap(previous)
+              snap('03-previous')
+              time.sleep(4)
+              tap(find('Следующий день|Next day'))
+              snap('04-return')
+              time.sleep(3)
+          finally:
+              if recorder:
+                  sp.run(['adb','-e','shell','pkill','-INT','screenrecord'],check=False)
+                  recorder.wait(timeout=95)
+                  sp.run(['adb','-e','pull','/sdcard/ReWhoop.mp4','capture/'])
+              snap('last')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ReWhoop-capture
+          path: capture/
+          retention-days: 7
