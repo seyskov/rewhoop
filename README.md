@@ -1,9 +1,23 @@
 # ReWhoop
 
-ReWhoop is an independent Flutter app for wearable data, based on
-[OpenStrap Edge](https://github.com/OpenStrap/edge). It displays sleep, recovery,
-strain, activity and health trends. The app stores its data on the device.
-ReWhoop is unaffiliated with WHOOP, Inc.
+**Сон, восстановление и нагрузка с браслета WHOOP без платной подписки.**
+
+Браслет WHOOP можно получить почти бесплатно, например от знакомого,
+который перешёл на новую модель. ReWhoop позволяет пользоваться браслетом
+без ежегодной платы за аналитику. Приложение получает данные по Bluetooth,
+хранит их на телефоне и само рассчитывает показатели. Они могут отличаться
+от оценок WHOOP.
+
+**Проверено на Pixel 9 · версия 0.11.3+78.** Обновление сохранило историю.
+На экране «Сегодня» потяните вниз, чтобы запустить синхронизацию.
+В разделе «Сон» проведите пальцем по графику, чтобы увидеть фазу сна
+в выбранный момент. В разделе «Активность» откройте статистику шагов.
+
+ReWhoop is a free, independent Flutter app for compatible WHOOP bands. It reads
+data over Bluetooth and calculates sleep, recovery and strain on your phone
+without a paid membership. Its estimates can differ from WHOOP's scores.
+ReWhoop is based on [OpenStrap Edge](https://github.com/OpenStrap/edge)
+and is unaffiliated with WHOOP, Inc.
 
 ## Dashboard
 
@@ -17,10 +31,26 @@ duration with calculated sleep need. Without a reliable target the dial shows
 duration alone. The overnight stress card requires a measured score for that
 night. Tap the center button to open Coach or set it up.
 
+## Use your own band on Android
+
+For a first install, connect an Android phone with USB debugging enabled.
+Use Flutter 3.41.6, JDK 17 and Android SDK 36. Run these commands from the
+project root and select your phone if prompted.
+
+```sh
+flutter pub get
+flutter gen-l10n
+flutter run --release
+```
+
+[Pair your band](docs/WHOOP_PAIRING.md), then pull down on **Today** to sync.
+Open **Sleep** to explore the night's stages or **Activity** to see your steps.
+If you already have ReWhoop installed, use the same signing key for updates.
+Uninstalling the app can erase your local history.
+
 ## Try it on an Android emulator
 
-Use Flutter 3.41.6, JDK 17 and Android SDK 36. Start an ARM64 Android emulator.
-From the root of this checkout run
+Start an ARM64 Android emulator with the same toolchain. From the project root run
 
 ```sh
 flutter pub get
